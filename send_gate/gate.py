@@ -584,7 +584,12 @@ class Gate:
         """Fetch the message from the target and compare it to what was approved."""
         try:
             seen = self.adapter.read_back(message_id)
-            seen_hash = content_hash(seen.channel, seen.recipient, seen.body) if seen is not None else None
+            seen_hash = None
+            if seen is not None:
+                seen_hash = content_hash(seen.channel, seen.recipient, seen.body)
+                seen_id, seen_at = seen.message_id, seen.timestamp
+                if not isinstance(seen_id, str) or not isinstance(seen_at, str):
+                    raise TypeError("adapter returned a malformed message")
         except Exception as exc:
             # The message is out but unconfirmed. Not a failure of the text,
             # so not verify_failed: park it where verify() can try again.
@@ -614,16 +619,16 @@ class Gate:
                 {"send_id": send_id, "provider_message_id": message_id, "reason": "not found on target"},
             )
             return
-        matches = seen_hash == approved_hash and seen.message_id == message_id
+        matches = seen_hash == approved_hash and seen_id == message_id
         self._conn.execute(
             "UPDATE sends SET readback_at = ?, target_timestamp = ?, readback_hash = ?, readback_ok = ?, "
             "error = NULL WHERE id = ?",
-            (stamp, seen.timestamp, seen_hash, int(matches), send_id),
+            (stamp, seen_at, seen_hash, int(matches), send_id),
         )
         detail = {
             "send_id": send_id,
-            "provider_message_id": seen.message_id,
-            "target_timestamp": seen.timestamp,
+            "provider_message_id": seen_id,
+            "target_timestamp": seen_at,
             "readback_hash": seen_hash,
         }
         if matches:
