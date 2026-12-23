@@ -33,7 +33,8 @@ def normalize_recipient(channel: str, recipient: str) -> str:
         digits = re.sub(r"\D", "", raw)
         if len(digits) < 7 or len(digits) > 15:
             raise InvalidMessage("sms recipient must contain 7 to 15 digits")
-        if len(digits) == 10:
+        # A "+" before the first digit means the country code is already there.
+        if len(digits) == 10 and not re.match(r"[^\d+]*\+", raw):
             digits = "1" + digits
         return "+" + digits
     if channel == "email":
